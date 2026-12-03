@@ -44,6 +44,7 @@ public class SecurityConfig {
         .requestMatchers(HttpMethod.PATCH, "/api/trip/**").hasRole("CONDUCTEUR")
         .requestMatchers(HttpMethod.DELETE, "/api/trip/**").hasRole("CONDUCTEUR")
         .requestMatchers(HttpMethod.POST, "/api/reservations/**").hasRole("PASSAGER")
+        .requestMatchers(HttpMethod.GET, "/api/reservations/**").hasRole("PASSAGER")
         .requestMatchers(HttpMethod.PATCH, "/api/reservations/**").hasRole("PASSAGER")
         .anyRequest().authenticated());
 
