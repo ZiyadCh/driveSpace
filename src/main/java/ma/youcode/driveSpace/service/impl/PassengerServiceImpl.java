@@ -45,17 +45,6 @@ public class PassengerServiceImpl implements PassengerService {
 
   @Override
   @Transactional
-  public PassengerResponse create(PassengerRequest request) {
-    if (usersRepository.existsByEmail(request.email())) {
-      throw new BusinessRuleException("A user with email " + request.email() + " already exists");
-    }
-
-    Passenger passenger = mapper.toEntity(request);
-    return mapper.toResponse(passengerRepository.save(passenger));
-  }
-
-  @Override
-  @Transactional
   public PassengerResponse update(Long id, PassengerRequest request) {
     Passenger passenger = findPassenger(id);
 

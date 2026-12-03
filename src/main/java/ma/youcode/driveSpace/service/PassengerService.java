@@ -13,8 +13,6 @@ public interface PassengerService {
 
   PassengerResponse findById(Long id);
 
-  PassengerResponse create(PassengerRequest request);
-
   PassengerResponse update(Long id, PassengerRequest request);
 
   void delete(Long id);

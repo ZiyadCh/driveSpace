@@ -47,21 +47,6 @@ public class ConductorServiceImpl implements ConductorService {
 
   @Override
   @Transactional
-  public ConductorResponse create(ConductorRequest request) {
-    if (usersRepository.existsByEmail(request.email())) {
-      throw new BusinessRuleException("A user with email " + request.email() + " already exists");
-    }
-    if (conductorRepository.existsByLicenseNumber(request.licenseNumber())) {
-      throw new BusinessRuleException(
-          "A conductor with license number " + request.licenseNumber() + " already exists");
-    }
-
-    Conductor conductor = mapper.toEntity(request);
-    return mapper.toResponse(conductorRepository.save(conductor));
-  }
-
-  @Override
-  @Transactional
   public ConductorResponse update(Long id, ConductorRequest request) {
     Conductor conductor = findConductor(id);
 

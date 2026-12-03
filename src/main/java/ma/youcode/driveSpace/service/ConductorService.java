@@ -13,8 +13,6 @@ public interface ConductorService {
 
   ConductorResponse findById(Long id);
 
-  ConductorResponse create(ConductorRequest request);
-
   ConductorResponse update(Long id, ConductorRequest request);
 
   void delete(Long id);
