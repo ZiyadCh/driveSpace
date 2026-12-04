@@ -13,6 +13,7 @@ import ma.youcode.driveSpace.exception.BusinessRuleException;
 import ma.youcode.driveSpace.exception.ResourceNotFoundException;
 import ma.youcode.driveSpace.mapper.PassengerMapper;
 import ma.youcode.driveSpace.repository.PassengerRepository;
+import ma.youcode.driveSpace.repository.UsersRepository;
 import ma.youcode.driveSpace.service.PassengerService;
 
 @Service
@@ -21,6 +22,7 @@ import ma.youcode.driveSpace.service.PassengerService;
 public class PassengerServiceImpl implements PassengerService {
 
   private final PassengerRepository passengerRepository;
+  private final UsersRepository usersRepository;
   private final PassengerMapper mapper;
 
   @Override
@@ -43,22 +45,11 @@ public class PassengerServiceImpl implements PassengerService {
 
   @Override
   @Transactional
-  public PassengerResponse create(PassengerRequest request) {
-    if (passengerRepository.existsByEmail(request.email())) {
-      throw new BusinessRuleException("A passenger with email " + request.email() + " already exists");
-    }
-
-    Passenger passenger = mapper.toEntity(request);
-    return mapper.toResponse(passengerRepository.save(passenger));
-  }
-
-  @Override
-  @Transactional
   public PassengerResponse update(Long id, PassengerRequest request) {
     Passenger passenger = findPassenger(id);
 
-    if (passengerRepository.existsByEmailAndIdNot(request.email(), id)) {
-      throw new BusinessRuleException("A passenger with email " + request.email() + " already exists");
+    if (usersRepository.existsByEmailAndIdNot(request.email(), id)) {
+      throw new BusinessRuleException("A user with email " + request.email() + " already exists");
     }
 
     mapper.update(request, passenger);

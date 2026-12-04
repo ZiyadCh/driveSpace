@@ -13,6 +13,7 @@ import ma.youcode.driveSpace.exception.BusinessRuleException;
 import ma.youcode.driveSpace.exception.ResourceNotFoundException;
 import ma.youcode.driveSpace.mapper.ConductorMapper;
 import ma.youcode.driveSpace.repository.ConductorRepository;
+import ma.youcode.driveSpace.repository.UsersRepository;
 import ma.youcode.driveSpace.repository.VehicleRepository;
 import ma.youcode.driveSpace.service.ConductorService;
 
@@ -22,6 +23,7 @@ import ma.youcode.driveSpace.service.ConductorService;
 public class ConductorServiceImpl implements ConductorService {
 
   private final ConductorRepository conductorRepository;
+  private final UsersRepository usersRepository;
   private final VehicleRepository vehicleRepository;
   private final ConductorMapper mapper;
 
@@ -45,26 +47,11 @@ public class ConductorServiceImpl implements ConductorService {
 
   @Override
   @Transactional
-  public ConductorResponse create(ConductorRequest request) {
-    if (conductorRepository.existsByEmail(request.email())) {
-      throw new BusinessRuleException("A conductor with email " + request.email() + " already exists");
-    }
-    if (conductorRepository.existsByLicenseNumber(request.licenseNumber())) {
-      throw new BusinessRuleException(
-          "A conductor with license number " + request.licenseNumber() + " already exists");
-    }
-
-    Conductor conductor = mapper.toEntity(request);
-    return mapper.toResponse(conductorRepository.save(conductor));
-  }
-
-  @Override
-  @Transactional
   public ConductorResponse update(Long id, ConductorRequest request) {
     Conductor conductor = findConductor(id);
 
-    if (conductorRepository.existsByEmailAndIdNot(request.email(), id)) {
-      throw new BusinessRuleException("A conductor with email " + request.email() + " already exists");
+    if (usersRepository.existsByEmailAndIdNot(request.email(), id)) {
+      throw new BusinessRuleException("A user with email " + request.email() + " already exists");
     }
     if (conductorRepository.existsByLicenseNumberAndIdNot(request.licenseNumber(), id)) {
       throw new BusinessRuleException(
