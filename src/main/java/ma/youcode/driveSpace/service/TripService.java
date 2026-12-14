@@ -24,7 +24,7 @@ public interface TripService {
 
   TripResponse create(TripRequest tripRequest);
 
-  void delete(Long id);
+  void delete(Long id, Long conductorId);
 
   void cancel(Long tripId, Long conductorId);
 }

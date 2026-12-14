@@ -2,11 +2,30 @@ spring:
   config:
     import: optional:file:.env[.properties]
   application:
-    name: driverSpace
+    name: driveSpace
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: jdbc:postgresql://postgres:5432/driverSpace
-    username: kaiser
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/driverSpace}
+    username: ${DB_USER:kaiser}
     password: ${DB_PASSWORD:changeme}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
 server:
   port: 8081
+
+logging:
+  level:
+    root: INFO
+    ma.youcode.driveSpace: DEBUG
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:change-me-to-a-long-random-secret-at-least-32-chars}
+    expiration-ms: ${JWT_EXPIRATION_MS:900000}          # 15 minutes (access token)
+    refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000} # 7 days (refresh token)

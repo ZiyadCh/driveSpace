@@ -7,24 +7,27 @@ import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import ma.youcode.driveSpace.dto.ReservationResponse;
 import ma.youcode.driveSpace.dto.TripRequest;
 import ma.youcode.driveSpace.dto.TripResponse;
 import ma.youcode.driveSpace.dto.TripSearchResponse;
+import ma.youcode.driveSpace.security.AuthenticatedUser;
+import ma.youcode.driveSpace.service.ReservationService;
 import ma.youcode.driveSpace.service.TripService;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
 
 @RestController
 @RequestMapping("/api/trip")
@@ -32,6 +35,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class TripController {
 
   private final TripService tripService;
+  private final ReservationService reservationService;
 
   @GetMapping
   public List<TripResponse> findAll() {
@@ -64,22 +68,38 @@ public class TripController {
     return tripService.searchByStops(fromCity, toCity, dayStart, seats, maxPrice, PageRequest.of(page, size));
   }
 
-  @PostMapping()
-  public ResponseEntity<TripResponse> createTrip(@Valid @RequestBody TripRequest tripRequest) {
-    TripResponse created = tripService.create(tripRequest);
-    return ResponseEntity.created(URI.create("api/trip" + created.id())).body(created);
+  @PostMapping
+  public ResponseEntity<TripResponse> createTrip(@AuthenticationPrincipal AuthenticatedUser user,
+      @Valid @RequestBody TripRequest tripRequest) {
+    TripRequest safeRequest = new TripRequest(
+        user.getId(),
+        tripRequest.vehicleId(),
+        tripRequest.departureCity(),
+        tripRequest.arrivalCity(),
+        tripRequest.departureTime(),
+        tripRequest.offeredSeats(),
+        tripRequest.status(),
+        tripRequest.stopPoints());
+
+    TripResponse created = tripService.create(safeRequest);
+    return ResponseEntity.created(URI.create("/api/trip/" + created.id())).body(created);
   }
 
   @DeleteMapping("/{id}")
-  public ResponseEntity<Void> delete(@PathVariable Long id) {
-    tripService.delete(id);
+  public ResponseEntity<Void> delete(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
+    tripService.delete(id, user.getId());
     return ResponseEntity.noContent().build();
   }
 
   @PatchMapping("/{id}/cancel")
-  public ResponseEntity<Void> cancel(@PathVariable Long id, @RequestParam Long conductorId) {
-    tripService.cancel(id, conductorId);
+  public ResponseEntity<Void> cancel(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
+    tripService.cancel(id, user.getId());
     return ResponseEntity.noContent().build();
   }
 
+  @GetMapping("/{id}/reservations")
+  public List<ReservationResponse> reservations(@PathVariable Long id,
+      @AuthenticationPrincipal AuthenticatedUser user) {
+    return reservationService.findByTripForConductor(id, user.getId());
+  }
 }

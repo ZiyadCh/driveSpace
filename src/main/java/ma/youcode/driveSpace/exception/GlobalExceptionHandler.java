@@ -9,6 +9,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -53,6 +55,21 @@ public class GlobalExceptionHandler {
     log.warn("Forbidden: {}", ex.getMessage());
     return ResponseEntity.status(HttpStatus.FORBIDDEN)
         .body(problem(HttpStatus.FORBIDDEN, "Forbidden", ex.getMessage(), request));
+  }
+
+  @ExceptionHandler(AuthenticationException.class)
+  public ResponseEntity<Map<String, Object>> handleAuthentication(AuthenticationException ex, WebRequest request) {
+    log.warn("Unauthorized: {}", ex.getMessage());
+    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+        .body(securityError(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED",
+            "Authentication required or invalid credentials", request));
+  }
+
+  @ExceptionHandler(AccessDeniedException.class)
+  public ResponseEntity<Map<String, Object>> handleAccessDenied(AccessDeniedException ex, WebRequest request) {
+    log.warn("Access denied: {}", ex.getMessage());
+    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+        .body(securityError(HttpStatus.FORBIDDEN, "FORBIDDEN", "Access denied", request));
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -117,5 +134,15 @@ public class GlobalExceptionHandler {
     problem.setProperty("timestamp", Instant.now());
     problem.setProperty("path", ((ServletWebRequest) request).getRequest().getRequestURI());
     return problem;
+  }
+
+  private Map<String, Object> securityError(HttpStatus status, String type, String message, WebRequest request) {
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("timestamp", Instant.now().toString());
+    body.put("code", status.value());
+    body.put("type", type);
+    body.put("message", message);
+    body.put("chemin", ((ServletWebRequest) request).getRequest().getRequestURI());
+    return body;
   }
 }

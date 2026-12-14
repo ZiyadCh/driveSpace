@@ -10,9 +10,12 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import ma.youcode.driveSpace.dto.ConductorResponse;
+import ma.youcode.driveSpace.dto.LoginRequest;
 import ma.youcode.driveSpace.dto.PassengerResponse;
+import ma.youcode.driveSpace.dto.RefreshRequest;
 import ma.youcode.driveSpace.dto.RegisterConductorRequest;
 import ma.youcode.driveSpace.dto.RegisterPassengerRequest;
+import ma.youcode.driveSpace.dto.TokenResponse;
 import ma.youcode.driveSpace.service.AuthService;
 
 @RestController
@@ -32,5 +35,21 @@ public class AuthController {
   public ResponseEntity<PassengerResponse> registerPassenger(@Valid @RequestBody RegisterPassengerRequest request) {
     PassengerResponse created = authService.registerPassenger(request);
     return ResponseEntity.status(HttpStatus.CREATED).body(created);
+  }
+
+  @PostMapping("/login")
+  public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
+    return ResponseEntity.ok(authService.login(request));
+  }
+
+  @PostMapping("/refresh")
+  public ResponseEntity<TokenResponse> refresh(@Valid @RequestBody RefreshRequest request) {
+    return ResponseEntity.ok(authService.refresh(request));
+  }
+
+  @PostMapping("/logout")
+  public ResponseEntity<Void> logout(@Valid @RequestBody RefreshRequest request) {
+    authService.logout(request);
+    return ResponseEntity.noContent().build();
   }
 }
