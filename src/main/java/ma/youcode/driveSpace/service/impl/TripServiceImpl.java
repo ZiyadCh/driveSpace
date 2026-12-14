@@ -60,8 +60,16 @@ public class TripServiceImpl implements TripService {
   @Transactional
   public TripResponse create(TripRequest tripRequest) {
     Trip trip = mapper.toEntity(tripRequest);
-    trip.setConductor(findConductor(tripRequest.conductorId()));
-    trip.setVehicle(findVehicle(tripRequest.vehicleId()));
+
+    Conductor conductor = findConductor(tripRequest.conductorId());
+    Vehicle vehicle = findVehicle(tripRequest.vehicleId());
+
+    if (vehicle.getConductor() == null || !vehicle.getConductor().getId().equals(conductor.getId())) {
+      throw new ForbiddenActionException("You can only use your own vehicles.");
+    }
+
+    trip.setConductor(conductor);
+    trip.setVehicle(vehicle);
 
     Trip saved = tripRepository.saveAndFlush(trip);
 
@@ -98,8 +106,13 @@ public class TripServiceImpl implements TripService {
 
   @Override
   @Transactional
-  public void delete(Long id) {
+  public void delete(Long id, Long conductorId) {
     Trip trip = findTrip(id);
+
+    if (!trip.getConductor().getId().equals(conductorId)) {
+      throw new ForbiddenActionException("You can only delete your own trips.");
+    }
+
     if (reservationRepository.existsByTripId(id)) {
       throw new BusinessRuleException("Cannot delete trip " + id + ": it has reservations");
     }

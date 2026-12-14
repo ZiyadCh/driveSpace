@@ -48,4 +48,7 @@ public abstract class Users {
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
   private Role role;
+
+  @Column(nullable = false)
+  private boolean actif = true;
 }

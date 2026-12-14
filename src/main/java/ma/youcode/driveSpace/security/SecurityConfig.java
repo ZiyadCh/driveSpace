@@ -1,60 +1,71 @@
 package ma.youcode.driveSpace.security;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.Map;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
-import org.springframework.security.config.Customizer;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.ObjectMapper;
 
 @Configuration
+@RequiredArgsConstructor
 public class SecurityConfig {
 
+  private final JwtAuthenticationFilter jwtAuthenticationFilter;
   private final ObjectMapper objectMapper;
-
-  public SecurityConfig(ObjectMapper objectMapper) {
-    this.objectMapper = objectMapper;
-  }
 
   @Bean
   public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
     http.csrf(csrf -> csrf.disable());
-
-    http.sessionManagement(session -> session
-        .sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+    http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
 
     http.authorizeHttpRequests(auth -> auth
-        .requestMatchers("/api/auth/**").permitAll()
-        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+        .requestMatchers("/api/auth/login", "/api/auth/refresh", "/api/auth/logout",
+            "/api/auth/register/conducteur", "/api/auth/register/passager").permitAll()
+
+        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+
+        .requestMatchers(HttpMethod.GET, "/api/conductors", "/api/conductors/search/**").hasAnyRole("CONDUCTEUR", "PASSAGER")
+        .requestMatchers(HttpMethod.GET, "/api/passengers", "/api/passengers/search/**").hasAnyRole("CONDUCTEUR", "PASSAGER")
+
+        .requestMatchers("/api/conductors/**").hasRole("CONDUCTEUR")
         .requestMatchers("/api/vehicles/**").hasRole("CONDUCTEUR")
         .requestMatchers(HttpMethod.POST, "/api/trip/**").hasRole("CONDUCTEUR")
-        .requestMatchers(HttpMethod.PUT, "/api/trip/**").hasRole("CONDUCTEUR")
         .requestMatchers(HttpMethod.PATCH, "/api/trip/**").hasRole("CONDUCTEUR")
         .requestMatchers(HttpMethod.DELETE, "/api/trip/**").hasRole("CONDUCTEUR")
-        .requestMatchers(HttpMethod.POST, "/api/reservations/**").hasRole("PASSAGER")
-        .requestMatchers(HttpMethod.GET, "/api/reservations/**").hasRole("PASSAGER")
-        .requestMatchers(HttpMethod.PATCH, "/api/reservations/**").hasRole("PASSAGER")
+        .requestMatchers(HttpMethod.GET, "/api/trip/*/reservations").hasRole("CONDUCTEUR")
+
+        .requestMatchers("/api/passengers/**").hasRole("PASSAGER")
+        .requestMatchers("/api/reservations/**").hasRole("PASSAGER")
+
+        .requestMatchers(HttpMethod.GET, "/api/trip/search", "/api/trip/search/**").hasRole("PASSAGER")
+        .requestMatchers(HttpMethod.GET, "/api/trip/**").hasAnyRole("CONDUCTEUR", "PASSAGER")
+
         .anyRequest().authenticated());
 
-    http.httpBasic(Customizer.withDefaults());
+    http.exceptionHandling(ex -> ex
+        .authenticationEntryPoint((request, response, e) -> writeSecurityError(request, response, 401, "UNAUTHORIZED",
+            "Authentication required or invalid token"))
+        .accessDeniedHandler((request, response, e) -> writeSecurityError(request, response, 403, "FORBIDDEN",
+            "Access denied")));
 
-    http.exceptionHandling(errors -> errors
-        .authenticationEntryPoint((request, response, exception) -> writeError(request, response,
-            HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized"))
-        .accessDeniedHandler((request, response, exception) -> writeError(request, response,
-            HttpServletResponse.SC_FORBIDDEN, "Forbidden")));
+    http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
     return http.build();
   }
@@ -64,18 +75,23 @@ public class SecurityConfig {
     return new BCryptPasswordEncoder();
   }
 
-  private void writeError(HttpServletRequest request, HttpServletResponse response,
-      int status, String message) throws IOException {
+  @Bean
+  public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
+    return config.getAuthenticationManager();
+  }
+
+  private void writeSecurityError(HttpServletRequest request, HttpServletResponse response,
+      int status, String type, String message) throws IOException {
 
     Map<String, Object> body = Map.of(
-        "type", "about:blank",
-        "title", message,
-        "status", status,
-        "detail", message,
-        "path", request.getRequestURI());
+        "timestamp", Instant.now().toString(),
+        "code", status,
+        "type", type,
+        "message", message,
+        "chemin", request.getRequestURI());
 
     response.setStatus(status);
-    response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
     objectMapper.writeValue(response.getWriter(), body);
   }
 }

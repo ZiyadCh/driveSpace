@@ -1,6 +1,5 @@
 package ma.youcode.driveSpace.security;
 
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -18,12 +17,16 @@ public class CustomUserDetailsService implements UserDetailsService {
 
   @Override
   public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-    Users user = usersRepository.findByEmail(email)
+    Users user = usersRepository.findByEmailIgnoreCase(email)
         .orElseThrow(() -> new UsernameNotFoundException("User not found: " + email));
 
-    return User.withUsername(user.getEmail())
-        .password(user.getPassword())
-        .roles(user.getRole().name())
-        .build();
+    return new AuthenticatedUser(user);
+  }
+
+  public UserDetails loadUserById(Long id) {
+    Users user = usersRepository.findById(id)
+        .orElseThrow(() -> new UsernameNotFoundException("User not found with id: " + id));
+
+    return new AuthenticatedUser(user);
   }
 }

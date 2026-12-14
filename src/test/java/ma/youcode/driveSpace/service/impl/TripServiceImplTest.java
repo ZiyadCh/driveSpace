@@ -219,22 +219,24 @@ class TripServiceImplTest {
 
     @Test
     void delete_shouldDeleteTripWithoutReservations() {
+        trip.setConductor(conductor);
         when(tripRepository.findById(1L)).thenReturn(Optional.of(trip));
         when(reservationRepository.existsByTripId(1L)).thenReturn(false);
 
-        tripService.delete(1L);
+        tripService.delete(1L, 10L);
 
         verify(tripRepository).delete(trip);
     }
 
     @Test
     void delete_shouldThrowWhenTripHasReservations() {
+        trip.setConductor(conductor);
         when(tripRepository.findById(1L)).thenReturn(Optional.of(trip));
         when(reservationRepository.existsByTripId(1L)).thenReturn(true);
 
         assertThrows(
             BusinessRuleException.class,
-            () -> tripService.delete(1L)
+            () -> tripService.delete(1L, 10L)
         );
 
         verify(tripRepository, never()).delete(any());
