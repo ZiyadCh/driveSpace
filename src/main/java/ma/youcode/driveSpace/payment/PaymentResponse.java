@@ -18,7 +18,7 @@ public class PaymentResponse {
     private Long reservationId;
     private BigDecimal montant;
     private ModePaiement mode;
-    private StatutPaiement statut;
+    private StatutPayment statut;
     private String cardLastFourDigits;
     private LocalDateTime date;
 }

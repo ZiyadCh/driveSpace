@@ -38,7 +38,7 @@ public class Payment {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private StatutPaiement statut;
+    private StatutPayment statut;
 
     @Column(length = 4)
     private String cardLastFourDigits;
