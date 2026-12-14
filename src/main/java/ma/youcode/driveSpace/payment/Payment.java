@@ -22,27 +22,27 @@ import lombok.Setter;
 @NoArgsConstructor
 public class Payment {
 
-  @Id
-  @GeneratedValue(strategy = GenerationType.IDENTITY)
-  private Long id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-  @Column(name = "reservation_id", nullable = false)
-  private Long reservationId;
+    @Column(nullable = false)
+    private Long reservationId;
 
-  @Column(nullable = false, precision = 10, scale = 2)
-  private BigDecimal montant;
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal montant;
 
-  @Enumerated(EnumType.STRING)
-  @Column(nullable = false, length = 20)
-  private ModePaiement mode;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ModePaiement mode;
 
-  @Enumerated(EnumType.STRING)
-  @Column(nullable = false, length = 20)
-  private StatutPaiement statut;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private StatutPaiement statut;
 
-  @Column(name = "card_last_four_digits", length = 4)
-  private String cardLastFourDigits;
+    @Column(length = 4)
+    private String cardLastFourDigits;
 
-  @Column(nullable = false)
-  private LocalDateTime date = LocalDateTime.now();
+    @Column(nullable = false)
+    private LocalDateTime date = LocalDateTime.now();
 }
