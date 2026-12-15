@@ -7,6 +7,7 @@ import ma.youcode.driveSpace.dto.ReservationResponse;
 import ma.youcode.driveSpace.enums.ReservationStatus;
 import ma.youcode.driveSpace.exception.BusinessRuleException;
 import ma.youcode.driveSpace.exception.ForbiddenActionException;
+import ma.youcode.driveSpace.exception.ResourceNotFoundException;
 import ma.youcode.driveSpace.security.AuthenticatedUser;
 import ma.youcode.driveSpace.service.ReservationService;
 import org.springframework.data.domain.Page;
@@ -59,8 +60,20 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
-    public PaymentResponse getPayment(PaymentRequest request) {
-        return null;
+    public PaymentResponse getPayment(Long id) {
+        AuthenticatedUser user = (AuthenticatedUser) SecurityContextHolder
+                .getContext().getAuthentication().getPrincipal();
+        Payment payment = paymentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Payment " + id + " not found"));
+
+        ReservationResponse reservation = reservationService.getPaymentInfo(payment.getReservationId());
+
+        if (!reservation.passengerId().equals(user.getId())) {
+            throw new ForbiddenActionException("You cannot access this payment");
+        }
+
+        return paymentMapper.toResponse(payment);
     }
 
     @Override

@@ -8,7 +8,7 @@ public interface PaymentService {
 
     PaymentResponse pay(PaymentRequest request);
 
-    PaymentResponse getPayment(PaymentRequest request);
+    PaymentResponse getPayment(Long id);
 
     Page<PaymentResponse> getMyPayments(Pageable pageable);
 
