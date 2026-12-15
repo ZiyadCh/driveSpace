@@ -83,6 +83,32 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     public PaymentResponse refund(Long paymentId) {
-        return null;
+        AuthenticatedUser user = (AuthenticatedUser) SecurityContextHolder
+                .getContext().getAuthentication().getPrincipal();
+
+        Payment payment = paymentRepository.findById(paymentId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Payment " + paymentId + " not found"));
+
+        ReservationResponse reservation =
+                reservationService.getPaymentInfo(payment.getReservationId());
+
+        if (!reservation.passengerId().equals(user.getId())) {
+            throw new ForbiddenActionException("You cannot refund this payment");
+        }
+
+        if (reservation.status() != ReservationStatus.ANNULEE
+                || payment.getStatut() != StatutPayment.PAYE) {
+            throw new BusinessRuleException(
+                    "Only paid payments for cancelled reservations can be refunded");
+        }
+        payment.setStatut(StatutPayment.REMBOURSE);
+
+        Payment refundedPayment = paymentRepository.save(payment);
+
+        log.info("Payment {} refunded successfully", paymentId);
+
+        return paymentMapper.toResponse(refundedPayment);
+
     }
 }
