@@ -1,6 +1,7 @@
 package ma.youcode.driveSpace.payment;
 
 
+import ma.youcode.driveSpace.enums.Role;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import ma.youcode.driveSpace.dto.ReservationResponse;
@@ -53,6 +54,10 @@ public class PaymentServiceImpl implements PaymentService {
             throw new BusinessRuleException("Reservation already paid");
         }
 
+        if (user.getRole() != Role.PASSAGER) {
+            log.warn("Payment rejected: user {} is not a passenger", user.getId());
+            throw new ForbiddenActionException("Only passengers can make payments");
+        }
 
         Payment payment = paymentMapper.toEntity(request);
         payment.setMontant(reservation.totalAmount().setScale(2, RoundingMode.HALF_UP));
@@ -136,4 +141,6 @@ public class PaymentServiceImpl implements PaymentService {
         return paymentMapper.toResponse(refundedPayment);
 
     }
+
+
 }
