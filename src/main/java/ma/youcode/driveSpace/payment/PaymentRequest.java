@@ -19,9 +19,7 @@ public class PaymentRequest {
     @Positive(message = "Reservation id must be positive")
     private Long reservationId;
 
-    @NotNull(message = "Amount is required")
-    @Positive(message = "Amount must be positive")
-    private BigDecimal montant;
+    // removed montant because the users can't decide how much he should pay , the backend will handle this
 
     @NotNull(message = "Payment mode is required")
     private ModePaiement mode;
