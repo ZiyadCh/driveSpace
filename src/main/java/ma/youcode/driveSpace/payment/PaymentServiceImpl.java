@@ -10,7 +10,6 @@ import ma.youcode.driveSpace.exception.BusinessRuleException;
 import ma.youcode.driveSpace.exception.ForbiddenActionException;
 import ma.youcode.driveSpace.exception.ResourceNotFoundException;
 import ma.youcode.driveSpace.security.AuthenticatedUser;
-import ma.youcode.driveSpace.service.ReservationService;
 import org.springframework.data.domain.Page;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -28,7 +27,7 @@ public class PaymentServiceImpl implements PaymentService {
 
 
     private final PaymentRepository paymentRepository;
-    private final ReservationService reservationService;
+    private final PaymentReservationRepository paymentReservationRepository;
     private final PaymentMapper paymentMapper;
 
     @Override
@@ -36,7 +35,9 @@ public class PaymentServiceImpl implements PaymentService {
         AuthenticatedUser user = (AuthenticatedUser) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         Long passengerId = user.getId();
 
-        ReservationResponse reservation = reservationService.getPaymentInfo(request.getReservationId());
+        PaymentReservationInfoDTO reservation = paymentReservationRepository
+                .findPaymentInfoById(request.getReservationId())
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation not found"));
 
         if (reservation.status() != ReservationStatus.CONFIRMEE) {
             log.warn("Payment rejected: reservation {} is not confirmed", reservation.id());
@@ -80,7 +81,9 @@ public class PaymentServiceImpl implements PaymentService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Payment " + id + " not found"));
 
-        ReservationResponse reservation = reservationService.getPaymentInfo(payment.getReservationId());
+        PaymentReservationInfoDTO reservation = paymentReservationRepository
+                .findPaymentInfoById(payment.getReservationId())
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation not found"));
 
         if (!reservation.passengerId().equals(user.getId())) {
             log.warn("Payment access denied: user {} does not own payment {}", user.getId(), id);
@@ -97,8 +100,11 @@ public class PaymentServiceImpl implements PaymentService {
         AuthenticatedUser user = (AuthenticatedUser) SecurityContextHolder
                 .getContext().getAuthentication().getPrincipal();
 
-        List<Long> reservationIds =
-                reservationService.getReservationIdsByPassenger(user.getId());
+        List<Long> reservationIds = paymentReservationRepository
+                .findPaymentInfoByPassengerId(user.getId())
+                .stream()
+                .map(PaymentReservationInfoDTO::id)
+                .toList();
 
         if (reservationIds.isEmpty()) {
             return Page.empty(pageable);
@@ -117,8 +123,9 @@ public class PaymentServiceImpl implements PaymentService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Payment " + paymentId + " not found"));
 
-        ReservationResponse reservation =
-                reservationService.getPaymentInfo(payment.getReservationId());
+        PaymentReservationInfoDTO reservation = paymentReservationRepository
+                .findPaymentInfoById(payment.getReservationId())
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation not found"));
 
         if (!reservation.passengerId().equals(user.getId())) {
             log.warn("Refund rejected: user {} does not own payment {}", user.getId(), paymentId);
