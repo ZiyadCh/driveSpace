@@ -18,4 +18,6 @@ public interface ReservationService {
   List<ReservationResponse> findByTripForConductor(Long tripId, Long conductorId);
 
   void cancel(Long reservationId, Long passengerId);
+
+  ReservationResponse getPaymentInfo(Long reservationId);
 }

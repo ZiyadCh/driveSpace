@@ -199,4 +199,10 @@ public class ReservationServiceImpl implements ReservationService {
       tripRepository.save(trip);
     }
   }
+
+
+  @Override
+  public ReservationResponse getPaymentInfo(Long reservationId) {
+    return findById(reservationId);
+  }
 }
