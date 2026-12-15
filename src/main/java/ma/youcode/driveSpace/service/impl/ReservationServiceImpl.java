@@ -200,18 +200,4 @@ public class ReservationServiceImpl implements ReservationService {
     }
   }
 
-
-  @Override
-  public ReservationResponse getPaymentInfo(Long reservationId) {
-    return findById(reservationId);
-  }
-
-
-  @Override
-  public List<Long> getReservationIdsByPassenger(Long passengerId) {
-    return findByPassenger(passengerId)
-            .stream()
-            .map(ReservationResponse::id)
-            .toList();
-  }
 }

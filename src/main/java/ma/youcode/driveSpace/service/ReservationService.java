@@ -19,7 +19,5 @@ public interface ReservationService {
 
   void cancel(Long reservationId, Long passengerId);
 
-  ReservationResponse getPaymentInfo(Long reservationId);
 
-  List<Long> getReservationIdsByPassenger(Long passengerId);
 }
