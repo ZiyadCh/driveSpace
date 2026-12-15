@@ -1,7 +1,7 @@
 package ma.youcode.driveSpace.payment;
 
 
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import ma.youcode.driveSpace.dto.ReservationResponse;
 import ma.youcode.driveSpace.enums.ReservationStatus;
@@ -15,8 +15,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import lombok.extern.slf4j.Slf4j;
 
-import java.awt.print.Pageable;
+import org.springframework.data.domain.Pageable;
 import java.math.RoundingMode;
+import java.util.List;
 
 @Slf4j
 @Service
@@ -25,8 +26,6 @@ import java.math.RoundingMode;
 public class PaymentServiceImpl implements PaymentService {
 
 
-    private final PaymentRequest paymentRequest ;
-    private final PaymentResponse paymentResponse;
     private final PaymentRepository paymentRepository;
     private final ReservationService reservationService;
     private final PaymentMapper paymentMapper;
@@ -38,14 +37,22 @@ public class PaymentServiceImpl implements PaymentService {
 
         ReservationResponse reservation = reservationService.getPaymentInfo(request.getReservationId());
 
+        if (reservation.status() != ReservationStatus.CONFIRMEE) {
+            log.warn("Payment rejected: reservation {} is not confirmed", reservation.id());
+            throw new BusinessRuleException("Reservation must be confirmed");
+        }
+
         if (!reservation.passengerId().equals(passengerId)) {
+            log.warn("Payment rejected: user {} does not own reservation {}", passengerId, reservation.id());
             throw new ForbiddenActionException("You cannot pay for this reservation");
         }
 
         if (paymentRepository.existsByReservationIdAndStatut(
                 reservation.id(), StatutPayment.PAYE)) {
+            log.warn("Payment rejected: reservation {} is already paid", reservation.id());
             throw new BusinessRuleException("Reservation already paid");
         }
+
 
         Payment payment = paymentMapper.toEntity(request);
         payment.setMontant(reservation.totalAmount().setScale(2, RoundingMode.HALF_UP));
@@ -60,6 +67,7 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PaymentResponse getPayment(Long id) {
         AuthenticatedUser user = (AuthenticatedUser) SecurityContextHolder
                 .getContext().getAuthentication().getPrincipal();
@@ -70,6 +78,7 @@ public class PaymentServiceImpl implements PaymentService {
         ReservationResponse reservation = reservationService.getPaymentInfo(payment.getReservationId());
 
         if (!reservation.passengerId().equals(user.getId())) {
+            log.warn("Payment access denied: user {} does not own payment {}", user.getId(), id);
             throw new ForbiddenActionException("You cannot access this payment");
         }
 
@@ -77,8 +86,21 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Page<PaymentResponse> getMyPayments(Pageable pageable) {
-        return null;
+
+        AuthenticatedUser user = (AuthenticatedUser) SecurityContextHolder
+                .getContext().getAuthentication().getPrincipal();
+
+        List<Long> reservationIds =
+                reservationService.getReservationIdsByPassenger(user.getId());
+
+        if (reservationIds.isEmpty()) {
+            return Page.empty(pageable);
+        }
+
+        return paymentRepository.findByReservationIdIn(reservationIds, pageable)
+                .map(paymentMapper::toResponse);
     }
 
     @Override
@@ -94,14 +116,17 @@ public class PaymentServiceImpl implements PaymentService {
                 reservationService.getPaymentInfo(payment.getReservationId());
 
         if (!reservation.passengerId().equals(user.getId())) {
+            log.warn("Refund rejected: user {} does not own payment {}", user.getId(), paymentId);
             throw new ForbiddenActionException("You cannot refund this payment");
         }
 
         if (reservation.status() != ReservationStatus.ANNULEE
                 || payment.getStatut() != StatutPayment.PAYE) {
+            log.warn("Refund rejected: payment {} is not eligible for refund", paymentId);
             throw new BusinessRuleException(
                     "Only paid payments for cancelled reservations can be refunded");
         }
+
         payment.setStatut(StatutPayment.REMBOURSE);
 
         Payment refundedPayment = paymentRepository.save(payment);

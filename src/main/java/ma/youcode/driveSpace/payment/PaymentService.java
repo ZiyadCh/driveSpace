@@ -1,8 +1,7 @@
 package ma.youcode.driveSpace.payment;
 
 import org.springframework.data.domain.Page;
-
-import java.awt.print.Pageable;
+import org.springframework.data.domain.Pageable;
 
 public interface PaymentService {
 
