@@ -5,13 +5,11 @@ import org.springframework.data.domain.Pageable;
 
 public interface PaymentService {
 
-    PaymentResponse pay(PaymentRequest request);
+    PaymentResponse pay(PaymentRequest request, Long passengerId);
 
-    PaymentResponse getPayment(Long id);
+    PaymentResponse findByIdForPassenger(Long paymentId, Long passengerId);
 
-    Page<PaymentResponse> getMyPayments(Pageable pageable);
+    Page<PaymentResponse> findMyPayments(Long passengerId, Pageable pageable);
 
-    PaymentResponse refund(Long paymentId);
-
-
+    PaymentResponse refund(Long paymentId, Long passengerId);
 }

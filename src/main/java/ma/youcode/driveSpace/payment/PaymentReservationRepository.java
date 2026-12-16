@@ -13,7 +13,7 @@ import ma.youcode.driveSpace.entities.Reservation;
 public interface PaymentReservationRepository extends Repository<Reservation, Long> {
 
     @Query("""
-        SELECT new ma.youcode.driveSpace.payment.PaymentReservationInfo(
+        SELECT new ma.youcode.driveSpace.payment.PaymentReservationInfoDTO(
             r.id,
             r.passenger.id,
             r.totalAmount,
@@ -27,15 +27,15 @@ public interface PaymentReservationRepository extends Repository<Reservation, Lo
     );
 
     @Query("""
-    SELECT new ma.youcode.driveSpace.payment.PaymentReservationInfo(
-        r.id,
-        r.passenger.id,
-        r.totalAmount,
-        r.status
-    )
-    FROM Reservation r
-    WHERE r.passenger.id = :passengerId
-""")
+        SELECT new ma.youcode.driveSpace.payment.PaymentReservationInfoDTO(
+            r.id,
+            r.passenger.id,
+            r.totalAmount,
+            r.status
+        )
+        FROM Reservation r
+        WHERE r.passenger.id = :passengerId
+    """)
     List<PaymentReservationInfoDTO> findPaymentInfoByPassengerId(
             @Param("passengerId") Long passengerId
     );

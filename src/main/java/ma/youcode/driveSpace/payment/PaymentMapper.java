@@ -9,6 +9,7 @@ import org.mapstruct.Mapping;
 public interface PaymentMapper {
 
   @Mapping(target = "id", ignore = true)
+  @Mapping(target = "montant", ignore = true)
   @Mapping(target = "statut", ignore = true)
   @Mapping(target = "date", ignore = true)
   Payment toEntity(PaymentRequest request);

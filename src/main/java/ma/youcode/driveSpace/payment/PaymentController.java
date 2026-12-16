@@ -1,4 +1,4 @@
-package ma.youcode.driveSpace.paiement;
+package ma.youcode.driveSpace.payment;
 
 import java.net.URI;
 
@@ -16,9 +16,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import ma.youcode.driveSpace.paiement.dto.PaymentRequest;
-import ma.youcode.driveSpace.paiement.dto.PaymentResponse;
-import ma.youcode.driveSpace.paiement.service.PaymentService;
 import ma.youcode.driveSpace.security.AuthenticatedUser;
 
 @RestController
@@ -33,7 +30,7 @@ public class PaymentController {
   public ResponseEntity<PaymentResponse> pay(@AuthenticationPrincipal AuthenticatedUser user,
       @Valid @RequestBody PaymentRequest request) {
     PaymentResponse created = paymentService.pay(request, user.getId());
-    return ResponseEntity.created(URI.create("/api/paiements/" + created.id())).body(created);
+    return ResponseEntity.created(URI.create("/api/paiements/" + created.getId())).body(created);
   }
 
   @GetMapping("/{id}")

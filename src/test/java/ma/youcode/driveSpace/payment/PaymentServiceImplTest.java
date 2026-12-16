@@ -1,285 +1,242 @@
 package ma.youcode.driveSpace.payment;
 
-import ma.youcode.driveSpace.dto.ReservationResponse;
-import ma.youcode.driveSpace.enums.ReservationStatus;
-import ma.youcode.driveSpace.enums.Role;
-import ma.youcode.driveSpace.exception.BusinessRuleException;
-import ma.youcode.driveSpace.exception.ForbiddenActionException;
-import ma.youcode.driveSpace.exception.ResourceNotFoundException;
-import ma.youcode.driveSpace.security.AuthenticatedUser;
-import ma.youcode.driveSpace.service.ReservationService;
-
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
-
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+
+import ma.youcode.driveSpace.enums.ReservationStatus;
+import ma.youcode.driveSpace.exception.BusinessRuleException;
+import ma.youcode.driveSpace.exception.ForbiddenActionException;
+import ma.youcode.driveSpace.exception.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class PaymentServiceImplTest {
 
-    @Mock
-    private PaymentRepository paymentRepository;
+  @Mock
+  private PaymentRepository paymentRepository;
 
-    @Mock
-    private ReservationService reservationService;
+  @Mock
+  private PaymentReservationRepository paymentReservationRepository;
 
-    @Mock
-    private PaymentMapper paymentMapper;
+  @Mock
+  private PaymentMapper paymentMapper;
 
-    @InjectMocks
-    private PaymentServiceImpl paymentService;
+  @InjectMocks
+  private PaymentServiceImpl paymentService;
 
-    private AuthenticatedUser user;
+  private PaymentReservationInfoDTO reservation(Long reservationId, Long passengerId, ReservationStatus status) {
+    return new PaymentReservationInfoDTO(reservationId, passengerId, new BigDecimal("150.456"), status);
+  }
 
-    @BeforeEach
-    void setUp() {
-        user = mock(AuthenticatedUser.class);
+  @Test
+  void shouldPayConfirmedReservationSuccessfully() {
+    PaymentRequest request = new PaymentRequest(10L, ModePaiement.CARTE, "1234");
+    Payment payment = new Payment();
+    Payment saved = new Payment();
+    PaymentResponse response = new PaymentResponse();
 
-        lenient().when(user.getId()).thenReturn(1L);
-        lenient().when(user.getRole()).thenReturn(Role.PASSAGER);
+    when(paymentReservationRepository.findPaymentInfoById(10L))
+        .thenReturn(Optional.of(reservation(10L, 1L, ReservationStatus.CONFIRMEE)));
+    when(paymentRepository.existsByReservationIdAndStatut(10L, StatutPayment.PAYE)).thenReturn(false);
+    when(paymentMapper.toEntity(request)).thenReturn(payment);
+    when(paymentRepository.save(any(Payment.class))).thenReturn(saved);
+    when(paymentMapper.toResponse(saved)).thenReturn(response);
 
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(user, null, List.of())
-        );
-    }
+    PaymentResponse result = paymentService.pay(request, 1L);
 
-    @AfterEach
-    void tearDown() {
-        SecurityContextHolder.clearContext();
-    }
+    assertThat(result).isSameAs(response);
+    assertThat(payment.getMontant()).isEqualByComparingTo("150.46");
+    assertThat(payment.getStatut()).isEqualTo(StatutPayment.PAYE);
+    verify(paymentRepository).save(payment);
+  }
 
-    private ReservationResponse createReservation(
-            Long passengerId, ReservationStatus status) {
+  @Test
+  void shouldRejectPaymentForNonexistentReservation() {
+    PaymentRequest request = new PaymentRequest(99L, ModePaiement.CARTE, "1234");
+    when(paymentReservationRepository.findPaymentInfoById(99L)).thenReturn(Optional.empty());
 
-        return new ReservationResponse(
-                10L, passengerId, 5L,
-                1L, "Safi", 1,
-                2L, "Marrakech", 2,
-                2, new BigDecimal("150.456"),
-                LocalDateTime.now(), status
-        );
-    }
+    assertThatThrownBy(() -> paymentService.pay(request, 1L))
+        .isInstanceOf(ResourceNotFoundException.class);
 
-    @Test
-    void shouldPayConfirmedReservationSuccessfully() {
-        PaymentRequest request = new PaymentRequest(
-                10L, ModePaiement.CARTE, "1234"
-        );
+    verify(paymentRepository, never()).save(any());
+  }
 
-        ReservationResponse reservation =
-                createReservation(1L, ReservationStatus.CONFIRMEE);
+  @Test
+  void shouldRejectPaymentByNonOwner() {
+    PaymentRequest request = new PaymentRequest(10L, ModePaiement.CARTE, "1234");
+    when(paymentReservationRepository.findPaymentInfoById(10L))
+        .thenReturn(Optional.of(reservation(10L, 2L, ReservationStatus.CONFIRMEE)));
 
-        Payment payment = new Payment();
-        PaymentResponse response = new PaymentResponse();
+    assertThatThrownBy(() -> paymentService.pay(request, 1L))
+        .isInstanceOf(ForbiddenActionException.class);
 
-        when(reservationService.getPaymentInfo(10L)).thenReturn(reservation);
-        when(paymentRepository.existsByReservationIdAndStatut(
-                10L, StatutPayment.PAYE)).thenReturn(false);
-        when(paymentMapper.toEntity(request)).thenReturn(payment);
-        when(paymentRepository.save(any(Payment.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-        when(paymentMapper.toResponse(payment)).thenReturn(response);
+    verify(paymentRepository, never()).save(any());
+  }
 
-        PaymentResponse result = paymentService.pay(request);
+  @Test
+  void shouldRejectPaymentForCancelledReservation() {
+    PaymentRequest request = new PaymentRequest(10L, ModePaiement.CARTE, "1234");
+    when(paymentReservationRepository.findPaymentInfoById(10L))
+        .thenReturn(Optional.of(reservation(10L, 1L, ReservationStatus.ANNULEE)));
 
-        assertThat(result).isSameAs(response);
-        assertThat(payment.getMontant()).isEqualByComparingTo("150.46");
-        assertThat(payment.getStatut()).isEqualTo(StatutPayment.PAYE);
+    assertThatThrownBy(() -> paymentService.pay(request, 1L))
+        .isInstanceOf(BusinessRuleException.class);
 
-        verify(paymentRepository).save(payment);
-    }
+    verify(paymentRepository, never()).save(any());
+  }
 
-    @Test
-    void shouldGetPaymentSuccessfully() {
-        Payment payment = new Payment();
-        payment.setReservationId(10L);
+  @Test
+  void shouldRejectDuplicatePayment() {
+    PaymentRequest request = new PaymentRequest(10L, ModePaiement.CARTE, "1234");
+    when(paymentReservationRepository.findPaymentInfoById(10L))
+        .thenReturn(Optional.of(reservation(10L, 1L, ReservationStatus.CONFIRMEE)));
+    when(paymentRepository.existsByReservationIdAndStatut(10L, StatutPayment.PAYE)).thenReturn(true);
 
-        PaymentResponse response = new PaymentResponse();
+    assertThatThrownBy(() -> paymentService.pay(request, 1L))
+        .isInstanceOf(BusinessRuleException.class);
 
-        when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
-        when(reservationService.getPaymentInfo(10L))
-                .thenReturn(createReservation(1L, ReservationStatus.CONFIRMEE));
-        when(paymentMapper.toResponse(payment)).thenReturn(response);
+    verify(paymentRepository, never()).save(any());
+  }
 
-        PaymentResponse result = paymentService.getPayment(1L);
+  @Test
+  void shouldGetPaymentSuccessfully() {
+    Payment payment = new Payment();
+    payment.setReservationId(10L);
+    PaymentResponse response = new PaymentResponse();
 
-        assertThat(result).isSameAs(response);
-    }
+    when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
+    when(paymentReservationRepository.findPaymentInfoById(10L))
+        .thenReturn(Optional.of(reservation(10L, 1L, ReservationStatus.CONFIRMEE)));
+    when(paymentMapper.toResponse(payment)).thenReturn(response);
 
-    // 3. Successful paginated payment history
-    @Test
-    void shouldGetMyPaymentsSuccessfully() {
-        Payment payment = new Payment();
-        payment.setReservationId(10L);
+    PaymentResponse result = paymentService.findByIdForPassenger(1L, 1L);
 
-        PaymentResponse response = new PaymentResponse();
-        PageRequest pageable = PageRequest.of(0, 5);
+    assertThat(result).isSameAs(response);
+  }
 
-        when(reservationService.getReservationIdsByPassenger(1L))
-                .thenReturn(List.of(10L));
+  @Test
+  void shouldRejectGetPaymentForNonOwner() {
+    Payment payment = new Payment();
+    payment.setReservationId(10L);
 
-        when(paymentRepository.findByReservationIdIn(List.of(10L), pageable))
-                .thenReturn(new PageImpl<>(List.of(payment), pageable, 1));
+    when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
+    when(paymentReservationRepository.findPaymentInfoById(10L))
+        .thenReturn(Optional.of(reservation(10L, 2L, ReservationStatus.CONFIRMEE)));
 
-        when(paymentMapper.toResponse(payment)).thenReturn(response);
+    assertThatThrownBy(() -> paymentService.findByIdForPassenger(1L, 1L))
+        .isInstanceOf(ForbiddenActionException.class);
+  }
 
-        Page<PaymentResponse> result = paymentService.getMyPayments(pageable);
+  @Test
+  void shouldGetMyPaymentsSuccessfully() {
+    Payment payment = new Payment();
+    payment.setReservationId(10L);
+    PaymentResponse response = new PaymentResponse();
+    PageRequest pageable = PageRequest.of(0, 5);
 
-        assertThat(result.getContent()).containsExactly(response);
-        assertThat(result.getTotalElements()).isEqualTo(1);
-    }
+    when(paymentReservationRepository.findPaymentInfoByPassengerId(1L))
+        .thenReturn(List.of(reservation(10L, 1L, ReservationStatus.CONFIRMEE)));
+    when(paymentRepository.findByReservationIdIn(List.of(10L), pageable))
+        .thenReturn(new PageImpl<>(List.of(payment), pageable, 1));
+    when(paymentMapper.toResponse(payment)).thenReturn(response);
 
-    @Test
-    void shouldRefundCancelledReservationSuccessfully() {
-        Payment payment = new Payment();
-        payment.setReservationId(10L);
-        payment.setStatut(StatutPayment.PAYE);
+    Page<PaymentResponse> result = paymentService.findMyPayments(1L, pageable);
 
-        PaymentResponse response = new PaymentResponse();
+    assertThat(result.getContent()).containsExactly(response);
+    assertThat(result.getTotalElements()).isEqualTo(1);
+  }
 
-        when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
-        when(reservationService.getPaymentInfo(10L))
-                .thenReturn(createReservation(1L, ReservationStatus.ANNULEE));
-        when(paymentRepository.save(payment)).thenReturn(payment);
-        when(paymentMapper.toResponse(payment)).thenReturn(response);
+  @Test
+  void shouldReturnEmptyPageWhenPassengerHasNoReservations() {
+    PageRequest pageable = PageRequest.of(0, 5);
+    when(paymentReservationRepository.findPaymentInfoByPassengerId(1L)).thenReturn(List.of());
 
-        PaymentResponse result = paymentService.refund(1L);
+    Page<PaymentResponse> result = paymentService.findMyPayments(1L, pageable);
 
-        assertThat(payment.getStatut()).isEqualTo(StatutPayment.REMBOURSE);
-        assertThat(result).isSameAs(response);
-    }
+    assertThat(result).isEmpty();
+    verify(paymentRepository, never()).findByReservationIdIn(any(), any());
+  }
 
-    @Test
-    void shouldRejectDuplicatePayment() {
-        PaymentRequest request = new PaymentRequest(
-                10L, ModePaiement.CARTE, "1234"
-        );
+  @Test
+  void shouldRefundCancelledReservationSuccessfully() {
+    Payment payment = new Payment();
+    payment.setReservationId(10L);
+    payment.setStatut(StatutPayment.PAYE);
+    PaymentResponse response = new PaymentResponse();
 
-        when(reservationService.getPaymentInfo(10L))
-                .thenReturn(createReservation(1L, ReservationStatus.CONFIRMEE));
-        when(paymentRepository.existsByReservationIdAndStatut(
-                10L, StatutPayment.PAYE)).thenReturn(true);
+    when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
+    when(paymentReservationRepository.findPaymentInfoById(10L))
+        .thenReturn(Optional.of(reservation(10L, 1L, ReservationStatus.ANNULEE)));
+    when(paymentRepository.save(payment)).thenReturn(payment);
+    when(paymentMapper.toResponse(payment)).thenReturn(response);
 
-        assertThatThrownBy(() -> paymentService.pay(request))
-                .isInstanceOf(BusinessRuleException.class);
+    PaymentResponse result = paymentService.refund(1L, 1L);
 
-        verify(paymentRepository, never()).save(any());
-    }
+    assertThat(payment.getStatut()).isEqualTo(StatutPayment.REMBOURSE);
+    assertThat(result).isSameAs(response);
+  }
 
-    @Test
-    void shouldRejectPaymentForCancelledReservation() {
-        PaymentRequest request = new PaymentRequest(
-                10L, ModePaiement.CARTE, "1234"
-        );
+  @Test
+  void shouldRejectRefundForNonOwner() {
+    Payment payment = new Payment();
+    payment.setReservationId(10L);
+    payment.setStatut(StatutPayment.PAYE);
 
-        when(reservationService.getPaymentInfo(10L))
-                .thenReturn(createReservation(1L, ReservationStatus.ANNULEE));
+    when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
+    when(paymentReservationRepository.findPaymentInfoById(10L))
+        .thenReturn(Optional.of(reservation(10L, 2L, ReservationStatus.ANNULEE)));
 
-        assertThatThrownBy(() -> paymentService.pay(request))
-                .isInstanceOf(BusinessRuleException.class);
+    assertThatThrownBy(() -> paymentService.refund(1L, 1L))
+        .isInstanceOf(ForbiddenActionException.class);
 
-        verify(paymentRepository, never()).save(any());
-    }
+    verify(paymentRepository, never()).save(any());
+  }
 
-    // 7. Reject payment for nonexistent reservation
-    @Test
-    void shouldRejectPaymentForNonexistentReservation() {
-        PaymentRequest request = new PaymentRequest(
-                99L, ModePaiement.CARTE, "1234"
-        );
+  @Test
+  void shouldRejectRefundForConfirmedReservation() {
+    Payment payment = new Payment();
+    payment.setReservationId(10L);
+    payment.setStatut(StatutPayment.PAYE);
 
-        when(reservationService.getPaymentInfo(99L))
-                .thenThrow(new ResourceNotFoundException("Reservation not found"));
+    when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
+    when(paymentReservationRepository.findPaymentInfoById(10L))
+        .thenReturn(Optional.of(reservation(10L, 1L, ReservationStatus.CONFIRMEE)));
 
-        assertThatThrownBy(() -> paymentService.pay(request))
-                .isInstanceOf(ResourceNotFoundException.class);
+    assertThatThrownBy(() -> paymentService.refund(1L, 1L))
+        .isInstanceOf(BusinessRuleException.class);
 
-        verify(paymentRepository, never()).save(any());
-    }
+    verify(paymentRepository, never()).save(any());
+  }
 
-    @Test
-    void shouldRejectPaymentByNonOwner() {
-        PaymentRequest request = new PaymentRequest(
-                10L, ModePaiement.CARTE, "1234"
-        );
+  @Test
+  void shouldRejectRefundForNonPaidPayment() {
+    Payment payment = new Payment();
+    payment.setReservationId(10L);
+    payment.setStatut(StatutPayment.REMBOURSE);
 
-        when(reservationService.getPaymentInfo(10L))
-                .thenReturn(createReservation(2L, ReservationStatus.CONFIRMEE));
+    when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
+    when(paymentReservationRepository.findPaymentInfoById(10L))
+        .thenReturn(Optional.of(reservation(10L, 1L, ReservationStatus.ANNULEE)));
 
-        assertThatThrownBy(() -> paymentService.pay(request))
-                .isInstanceOf(ForbiddenActionException.class);
+    assertThatThrownBy(() -> paymentService.refund(1L, 1L))
+        .isInstanceOf(BusinessRuleException.class);
 
-        verify(paymentRepository, never()).save(any());
-    }
-
-    @Test
-    void shouldRejectPaymentByConductor() {
-        when(user.getRole()).thenReturn(Role.CONDUCTEUR);
-
-        PaymentRequest request = new PaymentRequest(
-                10L, ModePaiement.CARTE, "1234"
-        );
-        when(reservationService.getPaymentInfo(10L))
-                .thenReturn(createReservation(1L, ReservationStatus.CONFIRMEE));
-        when(paymentRepository.existsByReservationIdAndStatut(
-                10L, StatutPayment.PAYE)).thenReturn(false);
-
-        assertThatThrownBy(() -> paymentService.pay(request))
-                .isInstanceOf(ForbiddenActionException.class);
-
-        verify(reservationService).getPaymentInfo(10L);
-        verify(paymentRepository, never()).save(any());
-    }
-
-    @Test
-    void shouldRejectRefundForConfirmedReservation() {
-        Payment payment = new Payment();
-        payment.setReservationId(10L);
-        payment.setStatut(StatutPayment.PAYE);
-
-        when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
-        when(reservationService.getPaymentInfo(10L))
-                .thenReturn(createReservation(1L, ReservationStatus.CONFIRMEE));
-
-        assertThatThrownBy(() -> paymentService.refund(1L))
-                .isInstanceOf(BusinessRuleException.class);
-
-        verify(paymentRepository, never()).save(any());
-    }
-
-    @Test
-    void shouldRejectRefundForNonPaidPayment() {
-        Payment payment = new Payment();
-        payment.setReservationId(10L);
-        payment.setStatut(StatutPayment.REMBOURSE);
-
-        when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
-        when(reservationService.getPaymentInfo(10L))
-                .thenReturn(createReservation(1L, ReservationStatus.ANNULEE));
-
-        assertThatThrownBy(() -> paymentService.refund(1L))
-                .isInstanceOf(BusinessRuleException.class);
-
-        verify(paymentRepository, never()).save(any());
-    }
+    verify(paymentRepository, never()).save(any());
+  }
 }

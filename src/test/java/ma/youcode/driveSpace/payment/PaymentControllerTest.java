@@ -14,6 +14,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -33,11 +35,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-import ma.youcode.driveSpace.paiement.PaymentController;
-import ma.youcode.driveSpace.paiement.dto.PaymentRequest;
-import ma.youcode.driveSpace.paiement.dto.PaymentResponse;
-import ma.youcode.driveSpace.paiement.service.PaymentService;
 import ma.youcode.driveSpace.security.AuthenticatedUser;
+import ma.youcode.driveSpace.security.CustomUserDetailsService;
+import ma.youcode.driveSpace.security.JwtService;
 
 @WebMvcTest(PaymentController.class)
 @Import(PaymentControllerTest.MethodSecurityConfig.class)
@@ -55,6 +55,12 @@ class PaymentControllerTest {
 
   @MockitoBean
   private PaymentService paymentService;
+
+  @MockitoBean
+  private JwtService jwtService;
+
+  @MockitoBean
+  private CustomUserDetailsService customUserDetailsService;
 
   private RequestPostProcessor passager;
   private RequestPostProcessor conducteur;
@@ -78,7 +84,7 @@ class PaymentControllerTest {
         .with(passager).with(csrf())
         .contentType(MediaType.APPLICATION_JSON)
         .content("""
-            { "reservationId": 10, "methode": "CARTE" }
+            { "reservationId": 10, "mode": "CARTE" }
             """))
         .andExpect(status().isCreated())
         .andExpect(header().string("Location", "/api/paiements/1"))
@@ -104,11 +110,22 @@ class PaymentControllerTest {
         .with(conducteur).with(csrf())
         .contentType(MediaType.APPLICATION_JSON)
         .content("""
-            { "reservationId": 10, "methode": "CARTE" }
+            { "reservationId": 10, "mode": "CARTE" }
             """))
         .andExpect(status().isForbidden());
 
     verifyNoInteractions(paymentService);
+  }
+
+  @Test
+  void pay_returns401_whenUnauthenticated() throws Exception {
+    mockMvc.perform(post("/api/paiements")
+        .with(csrf())
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("""
+            { "reservationId": 10, "mode": "CARTE" }
+            """))
+        .andExpect(status().isUnauthorized());
   }
 
   @Test
@@ -163,6 +180,7 @@ class PaymentControllerTest {
   }
 
   private PaymentResponse response(Long id) {
-    return new PaymentResponse(id);
+    return new PaymentResponse(id, 10L, new BigDecimal("50.00"), ModePaiement.CARTE,
+        StatutPayment.PAYE, null, LocalDateTime.now());
   }
 }
