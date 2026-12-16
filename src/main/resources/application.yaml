@@ -5,9 +5,9 @@ spring:
     name: driveSpace
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: ${DB_URL:jdbc:postgresql://localhost:5433/driverSpace}
-    username: ${DB_USER:kaiser}
-    password: ${DB_PASSWORD:changeme}
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
   jpa:
     hibernate:
       ddl-auto: update
@@ -26,6 +26,6 @@ logging:
 
 app:
   jwt:
-    secret: ${JWT_SECRET:change-me-to-a-long-random-secret-at-least-32-chars}
-    expiration-ms: ${JWT_EXPIRATION_MS:900000}          # 15 minutes (access token)
-    refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000} # 7 days (refresh token)
+    secret: ${JWT_SECRET}
+    expiration-ms: ${JWT_EXPIRATION_MS}
+    refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS}
