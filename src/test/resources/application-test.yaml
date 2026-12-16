@@ -1,0 +1,14 @@
+spring:
+  docker:
+    compose:
+      enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+
+app:
+  jwt:
+    secret: integration-test-secret-that-is-at-least-32-characters-long
+    expiration-ms: 900000
+    refresh-expiration-ms: 3600000
