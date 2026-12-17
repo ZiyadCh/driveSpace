@@ -74,6 +74,7 @@ class TripServiceImplTest {
 
         vehicle = new Vehicle();
         vehicle.setId(20L);
+        vehicle.setConductor(conductor);
     }
 
     @Test
