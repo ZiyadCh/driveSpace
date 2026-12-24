@@ -1,6 +1,8 @@
 package ma.youcode.driveSpace.payment;
 
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
@@ -98,6 +100,12 @@ public class PaymentServiceImpl implements PaymentService {
     PaymentReservationInfoDTO reservation = paymentReservationRepository
         .findPaymentInfoById(payment.getReservationId())
         .orElseThrow(() -> new ResourceNotFoundException("Reservation not found"));
+
+    /////
+    if (payment.getDate().isAfter(LocalDateTime.now().minusHours(24))) {
+      log.warn("Refund rejected: user {}  you can only refund before 24 hours {}", passengerId, paymentId);
+      throw new ForbiddenActionException("You cannot refund this payment");
+    }
 
     if (!reservation.passengerId().equals(passengerId)) {
       log.warn("Refund rejected: user {} does not own payment {}", passengerId, paymentId);
