@@ -53,6 +53,7 @@ public class SecurityConfig {
 
         .requestMatchers("/api/passengers/**").hasRole("PASSAGER")
         .requestMatchers("/api/reservations/**").hasRole("PASSAGER")
+        .requestMatchers("/api/paiements/**").hasRole("PASSAGER")
 
         .requestMatchers(HttpMethod.GET, "/api/trip/search", "/api/trip/search/**").hasRole("PASSAGER")
         .requestMatchers(HttpMethod.GET, "/api/trip/**").hasAnyRole("CONDUCTEUR", "PASSAGER")
