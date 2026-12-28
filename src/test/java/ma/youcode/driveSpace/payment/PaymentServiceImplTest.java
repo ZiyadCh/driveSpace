@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -171,6 +172,21 @@ class PaymentServiceImplTest {
 
     assertThat(result).isEmpty();
     verify(paymentRepository, never()).findByReservationIdIn(any(), any());
+  }
+
+  @Test
+  void shoundNotRefundAfter24Hours() {
+    Payment payment = new Payment();
+    //
+    payment.setDate(LocalDateTime.now().minusHours(24));
+
+    payment.setReservationId(10L);
+    payment.setStatut(StatutPayment.PAYE);
+
+    assertThatThrownBy(() -> paymentService.refund(1L, 1L))
+        .isInstanceOf(ForbiddenActionException.class);
+
+    verify(paymentRepository, never()).save(any());
   }
 
   @Test
