@@ -2,6 +2,7 @@ package ma.youcode.driveSpace.security;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.context.annotation.Bean;
@@ -9,6 +10,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -16,6 +18,9 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -31,18 +36,21 @@ public class SecurityConfig {
 
   @Bean
   public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-
+    http.cors(Customizer.withDefaults()); // add this
     http.csrf(csrf -> csrf.disable());
     http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
 
     http.authorizeHttpRequests(auth -> auth
         .requestMatchers("/api/auth/login", "/api/auth/refresh", "/api/auth/logout",
-            "/api/auth/register/conducteur", "/api/auth/register/passager").permitAll()
+            "/api/auth/register/conducteur", "/api/auth/register/passager")
+        .permitAll()
 
         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
 
-        .requestMatchers(HttpMethod.GET, "/api/conductors", "/api/conductors/search/**").hasAnyRole("CONDUCTEUR", "PASSAGER")
-        .requestMatchers(HttpMethod.GET, "/api/passengers", "/api/passengers/search/**").hasAnyRole("CONDUCTEUR", "PASSAGER")
+        .requestMatchers(HttpMethod.GET, "/api/conductors", "/api/conductors/search/**")
+        .hasAnyRole("CONDUCTEUR", "PASSAGER")
+        .requestMatchers(HttpMethod.GET, "/api/passengers", "/api/passengers/search/**")
+        .hasAnyRole("CONDUCTEUR", "PASSAGER")
 
         .requestMatchers("/api/conductors/**").hasRole("CONDUCTEUR")
         .requestMatchers("/api/vehicles/**").hasRole("CONDUCTEUR")
@@ -56,7 +64,7 @@ public class SecurityConfig {
         .requestMatchers("/api/paiements/**").hasRole("PASSAGER")
 
         .requestMatchers(HttpMethod.GET, "/api/trip/search", "/api/trip/search/**").hasRole("PASSAGER")
-        .requestMatchers(HttpMethod.GET, "/api/trip/**").hasAnyRole("CONDUCTEUR", "PASSAGER")
+        .requestMatchers(HttpMethod.GET, "/api/trip/**").permitAll()
 
         .anyRequest().authenticated());
 
@@ -79,6 +87,19 @@ public class SecurityConfig {
   @Bean
   public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
     return config.getAuthenticationManager();
+  }
+
+  @Bean
+  public CorsConfigurationSource corsConfigurationSource() {
+    CorsConfiguration config = new CorsConfiguration();
+    config.setAllowedOrigins(List.of("http://localhost:4200"));
+    config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+    config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+    config.setAllowCredentials(true);
+
+    UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+    source.registerCorsConfiguration("/api/**", config);
+    return source;
   }
 
   private void writeSecurityError(HttpServletRequest request, HttpServletResponse response,
